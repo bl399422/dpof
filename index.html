@@ -563,6 +563,11 @@
 			if (persistSections(nextSections)) {
 				editingNumber = null;
 				renderSections();
+				if (action === "add-number") {
+					const sectionCard = [...sectionsContainer.querySelectorAll("[data-section-id]")]
+						.find((entry) => entry.dataset.sectionId === section.id);
+					sectionCard.querySelector(".add-number-form input").focus();
+				}
 				resetDuplicateResults();
 				setStatus(action === "add-number" ? `${value} added to “${section.name}”.` : `Number updated in “${section.name}”.`);
 			}
