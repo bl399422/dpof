@@ -103,6 +103,12 @@
 
 		.toolbar { margin-bottom: 24px; }
 
+		.section-heading > div:first-child {
+			display: flex;
+			align-items: baseline;
+			gap: 10px;
+		}
+
 		button.secondary {
 			border-color: var(--line);
 			background: var(--surface);
@@ -267,8 +273,6 @@
 			<button id="clearNumbersButton" class="danger" type="button">Clear all numbers</button>
 		</div>
 
-		<div id="sections" class="sections" aria-label="Number sections"></div>
-
 		<section class="duplicates" aria-labelledby="duplicateHeading" aria-live="polite">
 			<div class="section-heading">
 				<h2 id="duplicateHeading">Duplicates</h2>
@@ -277,6 +281,8 @@
 			<p class="empty" id="duplicateEmpty">Choose “Find duplicates” to check all sections.</p>
 			<ul id="duplicateList"></ul>
 		</section>
+
+		<div id="sections" class="sections" aria-label="Number sections"></div>
 	</main>
 
 	<script>
@@ -291,6 +297,7 @@
 			"M", "N", "O", "P", "Q", "R", "S", "State Electric", "T", "U", "Worly", "VWXYZ"
 		];
 		let sections = [];
+		let selectedSectionId = null;
 		let duplicatesChecked = false;
 		let editingNumber = null;
 		let storageLoadFailed = false;
@@ -390,12 +397,22 @@
 				heading.append(title, count);
 				const actions = document.createElement("div");
 				actions.className = "section-actions";
+				const isSelected = selectedSectionId === section.id;
+				const collapseButton = makeButton(isSelected ? "Collapse" : "Expand", "toggle-section");
+				collapseButton.setAttribute("aria-controls", `section-content-${section.id}`);
+				collapseButton.setAttribute("aria-expanded", String(isSelected));
+				collapseButton.setAttribute("aria-label", `${isSelected ? "Collapse" : "Expand"} ${section.name}`);
 				const renameButton = makeButton("Rename", "rename-section");
 				const clearButton = makeButton("Clear numbers", "clear-section", "danger");
 				clearButton.disabled = section.numbers.length === 0;
 				clearButton.setAttribute("aria-label", `Clear numbers in ${section.name}`);
-				actions.append(renameButton, clearButton, makeButton("Delete section", "delete-section", "danger"));
+				actions.append(collapseButton, renameButton, clearButton, makeButton("Delete section", "delete-section", "danger"));
 				header.append(heading, actions);
+
+				const content = document.createElement("div");
+				content.className = "section-content";
+				content.id = `section-content-${section.id}`;
+				content.hidden = !isSelected;
 
 				const list = document.createElement("ol");
 				list.className = "number-list";
@@ -459,7 +476,8 @@
 				addButton.textContent = "Add number";
 				addForm.append(numberInput, addButton);
 
-				card.append(header, list, empty, addForm);
+				content.append(list, empty, addForm);
+				card.append(header, content);
 				sectionsContainer.append(card);
 			}
 		}
@@ -581,7 +599,18 @@
 			const section = getSection(card.dataset.sectionId);
 			if (!section) return;
 
-			if (action === "rename-section") {
+			if (action === "toggle-section") {
+				selectedSectionId = selectedSectionId === section.id ? null : section.id;
+				for (const sectionCard of sectionsContainer.querySelectorAll(".list-section")) {
+					const selected = sectionCard.dataset.sectionId === selectedSectionId;
+					const toggle = sectionCard.querySelector('[data-action="toggle-section"]');
+					sectionCard.querySelector(".section-content").hidden = !selected;
+					toggle.textContent = selected ? "Collapse" : "Expand";
+					toggle.setAttribute("aria-expanded", String(selected));
+					const sectionName = getSection(sectionCard.dataset.sectionId).name;
+					toggle.setAttribute("aria-label", `${selected ? "Collapse" : "Expand"} ${sectionName}`);
+				}
+			} else if (action === "rename-section") {
 				const name = prompt("Rename section:", section.name);
 				if (name === null) return;
 				const trimmedName = name.trim();
@@ -606,6 +635,7 @@
 			} else if (action === "delete-section") {
 				if (!confirm(`Delete “${section.name}” and all its numbers?`)) return;
 				if (persistSections(sections.filter((entry) => entry.id !== section.id))) {
+					if (selectedSectionId === section.id) selectedSectionId = null;
 					editingNumber = null;
 					renderSections();
 					resetDuplicateResults();
